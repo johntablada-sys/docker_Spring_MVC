@@ -1,0 +1,48 @@
+services:
+  # 1. Oracle Database Service
+  oracle_db:
+    image: gvenzl/oracle-free:latest
+    container_name: oracle_container
+    environment:
+      - ORACLE_PASSWORD=1234
+      - APP_USER=oracle_user
+      - APP_USER_PASSWORD=1234
+    ports:
+      - "1521:1521"
+    volumes:
+      - oradata:/opt/oracle/oradata
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+      
+# 2. Spring Boot Service
+  backend_app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: spring_backend_new
+    ports:
+      - "8080:8080" # Exposes your REST APIs to your desktop browser/Postman
+    environment:
+      - DB_URL=jdbc:oracle:thin:@//oracle_db:1521/FREEPDB1
+      - DB_USER=system
+      - DB_PASS=1234
+    depends_on:
+      # Waits for the DB container to start before running Spring Boot
+      oracle_db:
+        condition: service_healthy
+
+  frontend_app:
+    build:
+      context: ./src/main/resources/static
+    container_name: web_frontend
+    ports:
+      - "80:80" # Exposes your frontend to your desktop browser
+    depends_on:
+      - backend_app
+
+volumes:
+  oradata:
